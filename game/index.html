@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moonlit Vault</title>
+<style>
+  :root { color-scheme: dark; --ink:#edf2ff; --muted:#9aa8c7; --gold:#efc66d; --teal:#46d8c8; --panel:#0a1020; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:radial-gradient(circle at 50% 0%, #1b2947 0, #070b16 52%); color:var(--ink); font-family:Inter, ui-sans-serif, system-ui, sans-serif; }
+  main { width:min(1040px, 96vw); padding:20px 0 24px; }
+  .topline { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; margin-bottom:12px; }
+  h1 { margin:0; font-family:Georgia, 'Times New Roman', serif; font-size:clamp(30px, 5vw, 52px); font-weight:500; letter-spacing:.16em; }
+  h1 b { color:var(--gold); font-weight:500; }
+  .tagline { margin-top:4px; color:var(--muted); font-size:13px; letter-spacing:.13em; text-transform:uppercase; }
+  .mission { max-width:330px; color:#c8d3ee; font-size:14px; line-height:1.55; text-align:right; }
+  .stage { position:relative; overflow:hidden; border:1px solid #34466e; border-radius:18px; background:#0c1325; box-shadow:0 28px 80px rgb(0 0 0 / .55); }
+  canvas { display:block; width:100%; aspect-ratio:8/5; }
+  .hud { position:absolute; inset:14px 14px auto; display:flex; justify-content:space-between; gap:12px; pointer-events:none; }
+  .chip { padding:8px 13px; border:1px solid rgb(120 145 199 / .45); border-radius:999px; background:rgb(5 9 19 / .76); font-size:13px; backdrop-filter:blur(5px); }
+  .objective { color:var(--gold); }
+  .meter { position:absolute; top:58px; left:50%; width:210px; height:8px; transform:translateX(-50%); overflow:hidden; border:1px solid #42557e; border-radius:99px; background:rgb(5 9 19 / .72); }
+  .meter i { display:block; width:0; height:100%; background:linear-gradient(90deg, var(--gold), #ef5b36); transition:width .08s linear; }
+  .banner { position:absolute; inset:0; display:none; place-items:center; background:rgb(4 7 15 / .42); }
+  .banner.show { display:grid; }
+  .card { width:min(430px, 86%); padding:28px; border:1px solid var(--gold); border-radius:18px; background:rgb(8 13 27 / .94); text-align:center; box-shadow:0 22px 60px rgb(0 0 0 / .5); }
+  .card h2 { margin:0 0 10px; font-family:Georgia, serif; font-size:32px; font-weight:500; letter-spacing:.1em; }
+  .card p { margin:6px 0; color:#b9c5df; line-height:1.55; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px 22px; margin-top:13px; color:var(--muted); font-size:13px; }
+  kbd { padding:2px 7px; border:1px solid #42557e; border-bottom-width:2px; border-radius:6px; background:#16213a; color:var(--ink); font:inherit; }
+  @media (max-width:720px) { .mission { display:none; } .objective { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="topline">
+    <div>
+      <h1>MOONLIT <b>VAULT</b></h1>
+      <div class="tagline">Three floors · one moonstone · no witnesses</div>
+    </div>
+    <div class="mission">Slip past the patrols, lift the moonstone, and reach the lit exit before the vault wakes.</div>
+  </div>
+  <section class="stage" aria-label="Moonlit Vault game">
+    <canvas id="game" width="1024" height="640"></canvas>
+    <div class="hud">
+      <div class="chip" id="floorLabel">Floor 1 of 3</div>
+      <div class="chip objective" id="objectiveLabel">Steal the moonstone</div>
+      <div class="chip" id="statusLabel">Unseen</div>
+    </div>
+    <div class="meter" aria-hidden="true"><i id="detectionFill"></i></div>
+    <div class="banner" id="banner"><div class="card">
+      <h2 id="bannerTitle"></h2>
+      <p id="bannerText"></p>
+      <p><kbd>Enter</kbd> to continue</p>
+    </div></div>
+  </section>
+  <div class="controls">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
+    <span><kbd>Shift</kbd> sneak — slower and harder to spot</span>
+    <span><kbd>Mouse</kbd> aim</span>
+    <span><kbd>Space</kbd> or click — throw a pebble</span>
+    <span><kbd>R</kbd> restart floor</span>
+    <span>Walls and crates break a guard's line of sight.</span>
+  </div>
+</main>
+<script>
+'use strict';
+const canvas = document.querySelector('#game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+const TAU = Math.PI * 2;
+const pressed = new Set();
+const pointer = { x: W * .68, y: H * .34 };
+const floors = [
+  {
+    start:[72,548], prize:[884,96], door:[918,548],
+    walls:[[214,118,28,318],[448,0,28,352],[682,188,28,318],[214,446,256,28],[500,456,214,28]],
+    crates:[[116,186,58,58],[318,492,58,58],[552,126,58,58],[786,348,58,58],[808,146,46,46],[96,350,46,46]],
+    patrols:[[[322,94],[596,94],[596,318],[322,318]],[[776,496],[776,252],[914,252]]]
+  },
+  {
+    start:[72,88], prize:[512,320], door:[918,88],
+    walls:[[192,190,320,28],[512,404,320,28],[320,0,28,160],[682,478,28,162],[160,404,28,170]],
+    crates:[[96,318,58,58],[596,116,58,58],[848,318,58,58],[404,496,58,58],[744,496,46,46]],
+    patrols:[[[128,496],[448,496],[448,264]],[[892,496],[892,190],[640,190]],[[512,128],[214,128]]]
+  },
+  {
+    start:[512,574], prize:[512,76], door:[72,574],
+    walls:[[148,148,256,28],[620,148,256,28],[148,446,256,28],[620,446,256,28],[482,232,60,176]],
+    crates:[[96,276,58,58],[870,276,58,58],[276,308,46,46],[702,308,46,46],[482,498,60,42]],
+    patrols:[[[192,94],[832,94]],[[192,542],[192,232],[384,232]],[[832,542],[832,232],[640,232]],[[512,190],[320,350],[704,350]]]
+  }
+];
+let floorIndex = 0;
+let mode = 'playing';
+let thief;
+let guards;
+let pebbles;
+let carrying;
+let alerts;
+let elapsed;
+let spaceWasDown = false;
+let audio;
+function tone(frequency, seconds, gainValue) {
+  try {
+    audio ||= new AudioContext();
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.frequency.value = frequency;
+    oscillator.type = 'sine';
+    gain.gain.setValueAtTime(gainValue, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + seconds);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start();
+    oscillator.stop(audio.currentTime + seconds);
+  } catch { /* Sound is decoration; the heist continues silently if audio is unavailable. */ }
+}
+
+const floor = () => floors[floorIndex];
+const blockers = () => [...floor().walls, ...floor().crates];
+const distance = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+function angleGap(a, b) {
+  let gap = (a - b) % TAU;
+  if (gap > Math.PI) gap -= TAU;
+  if (gap < -Math.PI) gap += TAU;
+  return Math.abs(gap);
+}
+
+function blocked(x, y, radius) {
+  if (x < radius + 10 || y < radius + 10 || x > W - radius - 10 || y > H - radius - 10) return true;
+  return blockers().some(([rx, ry, rw, rh]) =>
+    x + radius > rx && x - radius < rx + rw && y + radius > ry && y - radius < ry + rh);
+}
+
+function sightClear(from, to) {
+  for (const [rx, ry, rw, rh] of blockers()) {
+    for (let step = 1; step < 30; step += 1) {
+      const t = step / 30;
+      const x = from.x + (to.x - from.x) * t;
+      const y = from.y + (to.y - from.y) * t;
+      if (x > rx && x < rx + rw && y > ry && y < ry + rh) return false;
+    }
+  }
+  return true;
+}
+
+function refreshHud() {
+  document.querySelector('#floorLabel').textContent = `Floor ${floorIndex + 1} of 3`;
+  document.querySelector('#objectiveLabel').textContent = carrying ? 'Reach the exit unseen' : 'Steal the moonstone';
+  document.querySelector('#statusLabel').textContent = alerts ? `Alerts raised: ${alerts}` : 'Unseen';
+}
+
+function beginFloor(index) {
+  floorIndex = index;
+  const data = floor();
+  thief = { x:data.start[0], y:data.start[1], radius:14, facing:-Math.PI / 2 };
+  guards = data.patrols.map(route => ({
+    x:route[0][0], y:route[0][1], route, next:1, facing:0,
+    state:'patrol', targetX:0, targetY:0, pause:0, suspicion:0
+  }));
+  pebbles = [];
+  carrying = false;
+  alerts = 0;
+  elapsed = 0;
+  mode = 'playing';
+  document.querySelector('#banner').classList.remove('show');
+  refreshHud();
+}
+
+function announce(title, text, nextMode) {
+  mode = nextMode;
+  document.querySelector('#bannerTitle').textContent = title;
+  document.querySelector('#bannerText').textContent = text;
+  document.querySelector('#banner').classList.add('show');
+}
+
+function finishFloor() {
+  const clean = alerts === 0 ? 'A perfect ghost run.' : `${alerts} alert${alerts === 1 ? '' : 's'} raised.`;
+  if (floorIndex === floors.length - 1) {
+    announce('THE MOONSTONE IS YOURS', `${clean} Final floor time ${elapsed.toFixed(1)} seconds.`, 'complete');
+  } else {
+    announce('FLOOR CLEARED', `${clean} Time ${elapsed.toFixed(1)} seconds. The next vault floor awaits.`, 'cleared');
+  }
+}
+
+function throwPebble() {
+  if (mode !== 'playing' || pebbles.some(pebble => pebble.flying)) return;
+  pebbles.push({ x:thief.x, y:thief.y, targetX:pointer.x, targetY:pointer.y, age:0, flying:true, ring:0 });
+  tone(620, .07, .025);
+}
+
+function moveActor(actor, dx, dy) {
+  if (!blocked(actor.x + dx, actor.y, actor.radius || 14)) actor.x += dx;
+  if (!blocked(actor.x, actor.y + dy, actor.radius || 14)) actor.y += dy;
+}
+
+function updateThief(dt) {
+  const sneaking = pressed.has('shift');
+  const dx = Number(pressed.has('d') || pressed.has('arrowright')) - Number(pressed.has('a') || pressed.has('arrowleft'));
+  const dy = Number(pressed.has('s') || pressed.has('arrowdown')) - Number(pressed.has('w') || pressed.has('arrowup'));
+  if (dx || dy) {
+    const length = Math.hypot(dx, dy);
+    const speed = sneaking ? 112 : 198;
+    thief.facing = Math.atan2(dy, dx);
+    moveActor(thief, dx / length * speed * dt, dy / length * speed * dt);
+  }
+  const space = pressed.has(' ');
+  if (space && !spaceWasDown) throwPebble();
+  spaceWasDown = space;
+}
+
+function updatePebbles(dt) {
+  for (const pebble of pebbles) {
+    if (pebble.flying) {
+      pebble.age += dt * 2.5;
+      pebble.x += (pebble.targetX - pebble.x) * Math.min(1, dt * 7.5);
+      pebble.y += (pebble.targetY - pebble.y) * Math.min(1, dt * 7.5);
+      if (pebble.age >= 1) {
+        pebble.flying = false;
+        for (const guard of guards) {
+          if (guard.state !== 'chase' && distance(guard.x, guard.y, pebble.x, pebble.y) < 245) {
+            guard.state = 'investigate';
+            guard.targetX = pebble.x;
+            guard.targetY = pebble.y;
+            guard.pause = 0;
+          }
+        }
+      }
+    } else {
+      pebble.ring += dt;
+    }
+  }
+  pebbles = pebbles.filter(pebble => pebble.flying || pebble.ring < 1.25);
+}
+
+function guardDestination(guard) {
+  if (guard.state === 'chase') return [thief.x, thief.y, 166];
+  if (guard.state === 'investigate') return [guard.targetX, guard.targetY, 112];
+  const point = guard.route[guard.next % guard.route.length];
+  return [point[0], point[1], 66];
+}
+
+function updateGuard(guard, dt) {
+  const sneaking = pressed.has('shift');
+  const range = sneaking ? 176 : 228;
+  const gap = distance(guard.x, guard.y, thief.x, thief.y);
+  const seesThief = gap < range &&
+    angleGap(Math.atan2(thief.y - guard.y, thief.x - guard.x), guard.facing) < .64 &&
+    sightClear(guard, thief);
+  guard.suspicion = clamp(guard.suspicion + (seesThief ? dt * (gap < 86 ? 2.3 : 1.18) : -dt * .58), 0, 1);
+  if (guard.suspicion >= 1 && guard.state !== 'chase') {
+    guard.state = 'chase';
+    alerts += 1;
+    tone(196, .22, .045);
+    refreshHud();
+  }
+  if (guard.state === 'chase' && !seesThief && gap > 275) {
+    guard.state = 'investigate';
+    guard.targetX = thief.x;
+    guard.targetY = thief.y;
+    guard.pause = 0;
+  }
+  let [tx, ty, speed] = guardDestination(guard);
+  if (guard.state === 'patrol' && distance(guard.x, guard.y, tx, ty) < 15) {
+    guard.next += 1;
+    [tx, ty, speed] = guardDestination(guard);
+  }
+  if (guard.state === 'investigate' && distance(guard.x, guard.y, tx, ty) < 17) {
+    guard.pause += dt;
+    guard.facing += dt * 1.8;
+    if (guard.pause > 1.7) guard.state = 'patrol';
+    return gap;
+  }
+  const travel = distance(guard.x, guard.y, tx, ty);
+  if (travel > 4) {
+    const desired = Math.atan2(ty - guard.y, tx - guard.x);
+    let turn = desired - guard.facing;
+    if (turn > Math.PI) turn -= TAU;
+    if (turn < -Math.PI) turn += TAU;
+    guard.facing += clamp(turn, -2.7 * dt, 2.7 * dt);
+    moveActor(guard, Math.cos(guard.facing) * speed * dt, Math.sin(guard.facing) * speed * dt);
+  }
+  return gap;
+}
+
+function update(dt) {
+  if (mode !== 'playing') return;
+  elapsed += dt;
+  updateThief(dt);
+  updatePebbles(dt);
+  const data = floor();
+  if (!carrying && distance(thief.x, thief.y, data.prize[0], data.prize[1]) < 28) {
+    carrying = true;
+    tone(880, .16, .035);
+    refreshHud();
+  }
+  if (carrying && distance(thief.x, thief.y, data.door[0], data.door[1]) < 36) {
+    finishFloor();
+    return;
+  }
+  let highest = 0;
+  for (const guard of guards) {
+    const gap = updateGuard(guard, dt);
+    highest = Math.max(highest, guard.suspicion);
+    if (gap < 28) {
+      announce('CAUGHT', 'A guard closes a hand around your sleeve. The vault keeps its secret — this time.', 'caught');
+      return;
+    }
+  }
+  document.querySelector('#detectionFill').style.width = `${highest * 100}%`;
+}
+
+function roundedRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+function drawRoom() {
+  ctx.fillStyle = '#0c1325';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgb(91 116 171 / .16)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 52) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 52) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  const vignette = ctx.createRadialGradient(W/2, H/2, 180, W/2, H/2, 720);
+  vignette.addColorStop(0, 'rgb(70 100 170 / .08)');
+  vignette.addColorStop(1, 'rgb(0 0 0 / .38)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawExit() {
+  const [x, y] = floor().door;
+  ctx.fillStyle = carrying ? '#175b45' : '#18243e';
+  ctx.strokeStyle = carrying ? '#46d8a4' : '#3b4f7c';
+  ctx.lineWidth = 2;
+  roundedRect(x - 29, y - 29, 58, 58, 9);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = carrying ? '#c9ffe9' : '#7182a6';
+  ctx.font = '700 12px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('EXIT', x, y + 4);
+}
+
+function drawVision() {
+  for (const guard of guards) {
+    const range = 228;
+    const glow = ctx.createRadialGradient(guard.x, guard.y, 12, guard.x, guard.y, range);
+    glow.addColorStop(0, guard.state === 'chase' ? 'rgb(239 91 54 / .45)' : 'rgb(239 198 109 / .36)');
+    glow.addColorStop(1, 'rgb(239 198 109 / 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.moveTo(guard.x, guard.y);
+    ctx.arc(guard.x, guard.y, range, guard.facing - .64, guard.facing + .64);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawCover() {
+  for (const [x, y, w, h] of floor().walls) {
+    ctx.fillStyle = '#293b61';
+    ctx.strokeStyle = '#465f96';
+    ctx.lineWidth = 2;
+    roundedRect(x, y, w, h, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgb(239 198 109 / .55)';
+    ctx.fillRect(x, y, w, 3);
+  }
+  for (const [x, y, w, h] of floor().crates) {
+    ctx.fillStyle = '#503a25';
+    ctx.strokeStyle = '#87643c';
+    ctx.lineWidth = 2;
+    roundedRect(x, y, w, h, 6); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgb(211 169 105 / .58)';
+    ctx.beginPath();
+    ctx.moveTo(x + 5, y + 5); ctx.lineTo(x + w - 5, y + h - 5);
+    ctx.moveTo(x + w - 5, y + 5); ctx.lineTo(x + 5, y + h - 5);
+    ctx.stroke();
+  }
+}
+
+function drawPrize(now) {
+  if (carrying) return;
+  const [x, y] = floor().prize;
+  const bob = Math.sin(now / 330) * 4;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#a9ecff';
+  ctx.shadowColor = '#a9ecff';
+  ctx.shadowBlur = 24;
+  ctx.fillRect(-12, -12, 24, 24);
+  ctx.restore();
+  ctx.fillStyle = '#d7f5ff';
+  ctx.font = '700 11px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('MOONSTONE', x, y + 38);
+}
+
+function drawPebbles() {
+  for (const pebble of pebbles) {
+    ctx.fillStyle = '#e2e8f7';
+    ctx.beginPath(); ctx.arc(pebble.x, pebble.y, 4, 0, TAU); ctx.fill();
+    if (!pebble.flying) {
+      ctx.strokeStyle = `rgb(226 232 247 / ${Math.max(0, .72 - pebble.ring * .55)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(pebble.x, pebble.y, 11 + pebble.ring * 50, 0, TAU); ctx.stroke();
+    }
+  }
+}
+
+function drawGuards() {
+  for (const guard of guards) {
+    ctx.save();
+    ctx.translate(guard.x, guard.y);
+    ctx.rotate(guard.facing);
+    ctx.fillStyle = guard.state === 'chase' ? '#ef5b36' : '#cb4a30';
+    ctx.beginPath(); ctx.arc(0, 0, 15, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#f4cda4';
+    ctx.beginPath(); ctx.arc(3, 0, 8.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#842713';
+    ctx.fillRect(-4, -11, 11, 5);
+    ctx.restore();
+    if (guard.suspicion > .05) {
+      ctx.fillStyle = '#efc66d';
+      ctx.font = '800 18px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText(guard.state === 'chase' ? '!' : '?', guard.x, guard.y - 25);
+    }
+  }
+}
+
+function drawThief() {
+  ctx.save();
+  ctx.translate(thief.x, thief.y);
+  ctx.rotate(thief.facing);
+  ctx.fillStyle = '#173d50';
+  ctx.strokeStyle = '#46d8c8';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, 14, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#46d8c8';
+  ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(4, -6); ctx.lineTo(4, 6); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  if (carrying) {
+    ctx.save();
+    ctx.translate(thief.x, thief.y - 24);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#a9ecff';
+    ctx.fillRect(-5, -5, 10, 10);
+    ctx.restore();
+  }
+}
+
+function drawAim() {
+  ctx.strokeStyle = 'rgb(237 242 255 / .58)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(pointer.x, pointer.y, 8, 0, TAU); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(pointer.x - 13, pointer.y); ctx.lineTo(pointer.x - 4, pointer.y);
+  ctx.moveTo(pointer.x + 4, pointer.y); ctx.lineTo(pointer.x + 13, pointer.y);
+  ctx.stroke();
+}
+
+function draw(now) {
+  drawRoom();
+  drawExit();
+  drawVision();
+  drawCover();
+  drawPrize(now);
+  drawPebbles();
+  drawGuards();
+  drawThief();
+  drawAim();
+}
+
+function advance() {
+  if (mode === 'caught') beginFloor(floorIndex);
+  else if (mode === 'cleared') beginFloor(floorIndex + 1);
+  else if (mode === 'complete') beginFloor(0);
+}
+
+addEventListener('keydown', event => {
+  const key = event.key.toLowerCase();
+  pressed.add(key);
+  if (key === ' ') event.preventDefault();
+  if (key === 'enter' && mode !== 'playing') advance();
+  if (key === 'r' && mode === 'playing') beginFloor(floorIndex);
+});
+addEventListener('keyup', event => pressed.delete(event.key.toLowerCase()));
+canvas.addEventListener('mousemove', event => {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = (event.clientX - rect.left) * W / rect.width;
+  pointer.y = (event.clientY - rect.top) * H / rect.height;
+});
+canvas.addEventListener('mousedown', throwPebble);
+
+const shot = new URLSearchParams(location.search).get('shot');
+beginFloor(shot === '2' ? 1 : shot === '3' ? 2 : 0);
+if (shot === '2') {
+  thief.x = 430; thief.y = 392; thief.facing = -.5;
+  carrying = true; alerts = 1;
+  guards[0].x = 690; guards[0].y = 392; guards[0].facing = Math.PI; guards[0].suspicion = .58;
+  pebbles.push({ x:612, y:352, targetX:612, targetY:352, age:1, flying:false, ring:.28 });
+  refreshHud();
+}
+if (shot === '3') {
+  thief.x = 512; thief.y = 430; thief.facing = -Math.PI / 2;
+  guards[0].x = 650; guards[0].y = 94; guards[0].facing = Math.PI;
+  guards[3].x = 512; guards[3].y = 350; guards[3].facing = Math.PI / 2; guards[3].suspicion = .34;
+}
+let previous = performance.now();
+function frame(now) {
+  const dt = Math.min(.033, (now - previous) / 1000);
+  previous = now;
+  update(dt);
+  draw(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
