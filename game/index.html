@@ -59,6 +59,7 @@
       <span class="tool" id="pebbleTool">◍ Pebbles <b>6</b> · Space / click</span>
       <span class="tool" id="smokeTool">☁ Smoke <b>2</b> · Q</span>
       <span class="tool" id="relicTool">◆ Relics <b>0/2</b></span>
+      <span class="tool" id="keyTool" style="display:none">⚿ Keycard <b>—</b></span>
       <span class="tool" id="clockTool">◷ <b>0:00</b></span>
     </div>
     <div class="banner" id="banner"><div class="card">
@@ -146,6 +147,7 @@ const floors = [
     crates: [[372,84,58,58],[372,498,58,58],[628,84,58,58],[628,498,58,58],[140,140,46,46],[838,454,46,46]],
     shadows: [[36,262,120,116],[300,268,180,104],[556,268,180,104]],
     lights: [[554,140,200,90],[298,410,200,90]],
+    keycard: [912,584],
     relics: [[512,64],[512,576]],
     cameras: [ { x:512, y:320, base:0, sweep:1.15, speed:.45 } ],
     patrols: [ { kind:'patrol', route:[[400,180],[400,460]] },
@@ -158,6 +160,7 @@ const floors = [
     crates: [[96,300,58,58],[870,300,58,58],[276,300,46,46],[702,300,46,46],[482,84,60,42],[482,514,60,42]],
     shadows: [[36,470,170,134],[818,470,170,134],[420,268,184,104]],
     lights: [[404,180,216,52],[604,180,220,90]],
+    keycard: [96,380],
     relics: [[440,320],[96,574]],
     cameras: [ { x:26, y:26, base:Math.PI/4, sweep:.6, speed:.6 },
                { x:998, y:614, base:-Math.PI/2, sweep:.45, speed:.52 } ],
@@ -172,6 +175,7 @@ const floors = [
     crates: [[240,300,58,58],[726,300,58,58],[482,150,60,46],[240,420,46,46],[738,420,46,46]],
     shadows: [[36,262,120,116],[868,262,120,116],[420,36,184,64]],
     lights: [[420,300,184,120]],
+    keycard: [84,320],
     relics: [[84,84],[940,84]],
     cameras: [ { x:512, y:26, base:Math.PI/2, sweep:1.0, speed:.6 },
                { x:26, y:614, base:-Math.PI/4, sweep:.55, speed:.5 },
@@ -185,7 +189,7 @@ const floors = [
 let floorIndex = 0;
 let mode = 'playing';
 let thief, guards, cameras, pebbles, relics, rings, smokes, sparks;
-let carrying, alerts, elapsed, pebbleCount, smokeCount, relicsGot;
+let carrying, alerts, elapsed, pebbleCount, smokeCount, relicsGot, hasKey, keyTaken, lockedToastT;
 let heist = { alerts: 0, relics: 0, time: 0, nearMisses: 0 };
 let stepTimer = 0, toastTimer = 0, shake = 0, maxSuspicion = 0;
 let hints = [];
@@ -289,11 +293,16 @@ function toast(text) {
 
 function refreshHud() {
   document.querySelector('#floorLabel').textContent = `Floor ${floorIndex + 1} of 6 · ${floor().name}`;
-  document.querySelector('#objectiveLabel').textContent = carrying ? 'Reach the exit unseen' : 'Steal the moonstone';
+  document.querySelector('#objectiveLabel').textContent =
+    carrying && floor().keycard && !hasKey ? 'Find the keycard — exit is locked'
+    : carrying ? 'Reach the exit unseen' : 'Steal the moonstone';
   document.querySelector('#statusLabel').textContent = alerts ? `Alerts raised: ${alerts}` : 'Unseen';
   document.querySelector('#pebbleTool').innerHTML = `◍ Pebbles <b>${pebbleCount}</b> · Space / click`;
   document.querySelector('#smokeTool').innerHTML = `☁ Smoke <b>${smokeCount}</b> · Q`;
   document.querySelector('#relicTool').innerHTML = `◆ Relics <b>${relicsGot}/${relics.length}</b>`;
+  const keyTool = document.querySelector('#keyTool');
+  keyTool.style.display = floor().keycard ? '' : 'none';
+  keyTool.innerHTML = `⚿ Keycard <b>${hasKey ? 'held' : '—'}</b>`;
 }
 
 function beginFloor(index) {
@@ -310,12 +319,15 @@ function beginFloor(index) {
   relics = data.relics.map(([x, y]) => ({ x, y, got: false }));
   pebbles = []; rings = []; smokes = []; sparks = [];
   carrying = false; alerts = 0; elapsed = 0;
+  hasKey = false; keyTaken = false; lockedToastT = 0;
   pebbleCount = 6; smokeCount = 2; relicsGot = 0; stepTimer = 0;
   shake = 0; maxSuspicion = 0;
   mode = 'playing';
   document.querySelector('#banner').classList.remove('show');
   refreshHud();
-  toast(`Floor ${floorIndex + 1} — ${data.name}: steal the moonstone`);
+  toast(data.keycard
+    ? `Floor ${floorIndex + 1} — ${data.name}: moonstone + keycard, exit is locked`
+    : `Floor ${floorIndex + 1} — ${data.name}: steal the moonstone`);
   hints = floorIndex === 0 ? [
     { at: 3.2, text: 'Shift sneaks silently — running is loud' },
     { at: 7.5, text: 'Space / click throws a pebble lure' },
@@ -611,10 +623,27 @@ function update(dt) {
       refreshHud();
     }
   }
+  if (data.keycard && !keyTaken && distance(thief.x, thief.y, data.keycard[0], data.keycard[1]) < 24) {
+    keyTaken = true;
+    hasKey = true;
+    tone(1046, .14, .03);
+    burst(data.keycard[0], data.keycard[1], '#efc66d', 16, 120);
+    toast(carrying ? 'Keycard lifted — the exit will open' : 'Keycard lifted');
+    refreshHud();
+  }
+  lockedToastT = Math.max(0, lockedToastT - dt);
   if (carrying && distance(thief.x, thief.y, data.door[0], data.door[1]) < 36) {
-    burst(data.door[0], data.door[1], '#46d8a4', 30, 170);
-    finishFloor();
-    return;
+    if (data.keycard && !hasKey) {
+      if (lockedToastT <= 0) {
+        lockedToastT = 3;
+        tone(220, .16, .035, 'square');
+        toast('Locked — the exit needs the keycard');
+      }
+    } else {
+      burst(data.door[0], data.door[1], '#46d8a4', 30, 170);
+      finishFloor();
+      return;
+    }
   }
   let highest = 0;
   for (const guard of guards) {
@@ -712,22 +741,54 @@ function drawRoom() {
 
 function drawExit() {
   const [x, y] = floor().door;
-  if (carrying) {
+  const locked = floor().keycard && !hasKey;
+  if (carrying && !locked) {
     const glow = ctx.createRadialGradient(x, y, 6, x, y, 86);
     glow.addColorStop(0, 'rgb(70 216 164 / .4)');
     glow.addColorStop(1, 'rgb(70 216 164 / 0)');
     ctx.fillStyle = glow;
     ctx.beginPath(); ctx.arc(x, y, 86, 0, TAU); ctx.fill();
   }
-  ctx.fillStyle = carrying ? '#175b45' : '#18243e';
-  ctx.strokeStyle = carrying ? '#46d8a4' : '#3b4f7c';
+  ctx.fillStyle = carrying && !locked ? '#175b45' : '#18243e';
+  ctx.strokeStyle = locked ? '#ef9a36' : carrying ? '#46d8a4' : '#3b4f7c';
   ctx.lineWidth = 2;
   roundedRect(x - 29, y - 29, 58, 58, 9);
   ctx.fill(); ctx.stroke();
-  ctx.fillStyle = carrying ? '#c9ffe9' : '#7182a6';
+  ctx.fillStyle = locked ? '#ffd9a8' : carrying ? '#c9ffe9' : '#7182a6';
   ctx.font = '700 12px system-ui';
   ctx.textAlign = 'center';
-  ctx.fillText('EXIT', x, y + 4);
+  ctx.fillText('EXIT', x, y + (locked ? -2 : 4));
+  if (locked) {
+    ctx.font = '700 9px system-ui';
+    ctx.fillText('⚿ LOCKED', x, y + 13);
+  }
+}
+
+function drawKeycard(now) {
+  const spot = floor().keycard;
+  if (!spot || keyTaken) return;
+  const [x, y] = spot;
+  const bob = Math.sin(now / 300) * 3;
+  const glow = ctx.createRadialGradient(x, y, 4, x, y, 52);
+  glow.addColorStop(0, 'rgb(239 198 109 / .32)');
+  glow.addColorStop(1, 'rgb(239 198 109 / 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(x, y, 52, 0, TAU); ctx.fill();
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.rotate(-.28);
+  ctx.fillStyle = '#efc66d';
+  ctx.strokeStyle = '#8a6420';
+  ctx.lineWidth = 1.5;
+  roundedRect(-13, -8, 26, 16, 3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#8a6420';
+  ctx.fillRect(-13, -3, 26, 4);
+  ctx.beginPath(); ctx.arc(7, 3.5, 2.6, 0, TAU); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = 'rgb(255 233 184 / .9)';
+  ctx.font = '700 9px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('KEYCARD', x, y + 26);
 }
 
 // Vision cone as a raycast fan, clipped where walls and crates cut it.
@@ -1020,6 +1081,7 @@ function draw(now) {
   drawCover();
   drawPrize(now);
   drawRelics(now);
+  drawKeycard(now);
   drawPebblesAndRings();
   drawCameras();
   drawGuards();
@@ -1109,6 +1171,7 @@ if (shot === '4') {
   guards[1].x = 192; guards[1].y = 300; guards[1].facing = .1;
   guards[2].x = 832; guards[2].y = 300; guards[2].facing = Math.PI - .15; guards[2].suspicion = .4;
   guards[3].x = 700; guards[3].y = 400; guards[3].facing = Math.PI + .25; guards[3].suspicion = .5;
+  hasKey = true; keyTaken = true;
   cameras[0].phase = -.5; cameras[0].suspicion = .3;
   burst(512, 320, '#efc66d', 12, 100);
   toast('Spotted! The shout draws other guards');

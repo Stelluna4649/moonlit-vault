@@ -15,6 +15,8 @@ moonstone on each floor, then reach the lit exit unseen.
   nearby guards. Patrol routes are audited clear of cover, and a guard
   stalled against a wall changes plan instead of pushing it forever.
 - Sweeping security cameras whose cones raise the alarm and send guards to you.
+- Locked exits on the last three floors: lift the keycard as well as the
+  moonstone, or the door refuses you.
 - Shadow zones where you are harder to spot, moonbeam lit zones where you
   are exposed (shadow and sneaking stop helping), footstep noise rings when
   you run (sneaking is silent), range-limited pebble lures and smoke vials
