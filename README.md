@@ -11,13 +11,17 @@ moonstone on each floor, then reach the lit exit unseen.
 
 - Raycast vision cones clipped by walls and crates; three guard kinds
   (patrol, long-range lantern, wide-cone captain) with patrol, investigate,
-  chase and last-known-position search.
+  chase to your last-seen position, search, and alarm shouts that draw
+  nearby guards. Patrol routes are audited clear of cover, and a guard
+  stalled against a wall changes plan instead of pushing it forever.
 - Sweeping security cameras whose cones raise the alarm and send guards to you.
-- Shadow zones where you are harder to spot, footstep noise rings when you
-  run (sneaking is silent), pebble lures and smoke vials that break line of
-  sight.
-- Two optional relics per floor, near-miss feedback, and a ghost rank
-  (S/A/B/C) for every floor and for the whole heist.
+- Shadow zones where you are harder to spot, moonbeam lit zones where you
+  are exposed (shadow and sneaking stop helping), footstep noise rings when
+  you run (sneaking is silent), range-limited pebble lures and smoke vials
+  that break line of sight.
+- Two optional relics per floor, near-miss feedback, a detection vignette
+  that closes in as suspicion rises, and a ghost rank (S/A/B/C) for every
+  floor and for the whole heist.
 
 Controls: WASD or arrow keys to move, Shift to sneak, mouse to aim, Space or
 click to throw a pebble, Q for a smoke vial, R to restart a floor, and Enter
