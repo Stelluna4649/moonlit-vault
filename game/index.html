@@ -3,32 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moonlit Vault</title>
+<title>Moonlit Vault — a six-floor stealth heist</title>
 <style>
-  :root { color-scheme: dark; --ink:#edf2ff; --muted:#9aa8c7; --gold:#efc66d; --teal:#46d8c8; --panel:#0a1020; }
+  :root { color-scheme: dark; --ink:#edf2ff; --muted:#9aa8c7; --gold:#efc66d; --teal:#46d8c8; }
   * { box-sizing:border-box; }
   body { margin:0; min-height:100vh; display:grid; place-items:center; background:radial-gradient(circle at 50% 0%, #1b2947 0, #070b16 52%); color:var(--ink); font-family:Inter, ui-sans-serif, system-ui, sans-serif; }
-  main { width:min(1040px, 96vw); padding:20px 0 24px; }
+  main { width:min(1040px, 96vw); padding:18px 0 22px; }
   .topline { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; margin-bottom:12px; }
   h1 { margin:0; font-family:Georgia, 'Times New Roman', serif; font-size:clamp(30px, 5vw, 52px); font-weight:500; letter-spacing:.16em; }
   h1 b { color:var(--gold); font-weight:500; }
   .tagline { margin-top:4px; color:var(--muted); font-size:13px; letter-spacing:.13em; text-transform:uppercase; }
-  .mission { max-width:330px; color:#c8d3ee; font-size:14px; line-height:1.55; text-align:right; }
+  .mission { max-width:350px; color:#c8d3ee; font-size:14px; line-height:1.55; text-align:right; }
   .stage { position:relative; overflow:hidden; border:1px solid #34466e; border-radius:18px; background:#0c1325; box-shadow:0 28px 80px rgb(0 0 0 / .55); }
   canvas { display:block; width:100%; aspect-ratio:8/5; }
   .hud { position:absolute; inset:14px 14px auto; display:flex; justify-content:space-between; gap:12px; pointer-events:none; }
-  .chip { padding:8px 13px; border:1px solid rgb(120 145 199 / .45); border-radius:999px; background:rgb(5 9 19 / .76); font-size:13px; backdrop-filter:blur(5px); }
+  .chip { padding:8px 13px; border:1px solid rgb(120 145 199 / .45); border-radius:999px; background:rgb(5 9 19 / .78); font-size:13px; backdrop-filter:blur(5px); white-space:nowrap; }
   .objective { color:var(--gold); }
-  .meter { position:absolute; top:58px; left:50%; width:210px; height:8px; transform:translateX(-50%); overflow:hidden; border:1px solid #42557e; border-radius:99px; background:rgb(5 9 19 / .72); }
+  .meter { position:absolute; top:58px; left:50%; width:230px; height:8px; transform:translateX(-50%); overflow:hidden; border:1px solid #42557e; border-radius:99px; background:rgb(5 9 19 / .72); }
   .meter i { display:block; width:0; height:100%; background:linear-gradient(90deg, var(--gold), #ef5b36); transition:width .08s linear; }
+  .toast { position:absolute; top:76px; left:50%; transform:translateX(-50%); padding:7px 16px; border-radius:999px; background:rgb(5 9 19 / .82); border:1px solid rgb(239 198 109 / .55); color:#ffe9b8; font-size:13px; opacity:0; transition:opacity .25s; pointer-events:none; white-space:nowrap; }
+  .toast.show { opacity:1; }
+  .tools { position:absolute; left:14px; bottom:14px; display:flex; gap:8px; pointer-events:none; }
+  .tool { padding:7px 12px; border:1px solid rgb(120 145 199 / .45); border-radius:10px; background:rgb(5 9 19 / .78); font-size:12.5px; color:#c8d3ee; }
+  .tool b { color:var(--ink); }
   .banner { position:absolute; inset:0; display:none; place-items:center; background:rgb(4 7 15 / .42); }
   .banner.show { display:grid; }
-  .card { width:min(430px, 86%); padding:28px; border:1px solid var(--gold); border-radius:18px; background:rgb(8 13 27 / .94); text-align:center; box-shadow:0 22px 60px rgb(0 0 0 / .5); }
-  .card h2 { margin:0 0 10px; font-family:Georgia, serif; font-size:32px; font-weight:500; letter-spacing:.1em; }
+  .card { width:min(470px, 88%); padding:28px; border:1px solid var(--gold); border-radius:18px; background:rgb(8 13 27 / .94); text-align:center; box-shadow:0 22px 60px rgb(0 0 0 / .5); }
+  .card h2 { margin:0 0 10px; font-family:Georgia, serif; font-size:31px; font-weight:500; letter-spacing:.1em; }
   .card p { margin:6px 0; color:#b9c5df; line-height:1.55; }
+  .card .rank { font-size:44px; color:var(--gold); font-family:Georgia, serif; line-height:1.1; }
   .controls { display:flex; flex-wrap:wrap; gap:10px 22px; margin-top:13px; color:var(--muted); font-size:13px; }
   kbd { padding:2px 7px; border:1px solid #42557e; border-bottom-width:2px; border-radius:6px; background:#16213a; color:var(--ink); font:inherit; }
-  @media (max-width:720px) { .mission { display:none; } .objective { display:none; } }
+  @media (max-width:760px) { .mission { display:none; } .objective { display:none; } }
 </style>
 </head>
 <body>
@@ -36,35 +42,51 @@
   <div class="topline">
     <div>
       <h1>MOONLIT <b>VAULT</b></h1>
-      <div class="tagline">Three floors · one moonstone · no witnesses</div>
+      <div class="tagline">Six floors · one moonstone · no witnesses</div>
     </div>
-    <div class="mission">Slip past the patrols, lift the moonstone, and reach the lit exit before the vault wakes.</div>
+    <div class="mission">Cross patrolled vault floors, hide in shadow, lure guards with pebbles, dodge the cameras, and lift the moonstone unseen.</div>
   </div>
   <section class="stage" aria-label="Moonlit Vault game">
     <canvas id="game" width="1024" height="640"></canvas>
     <div class="hud">
-      <div class="chip" id="floorLabel">Floor 1 of 3</div>
+      <div class="chip" id="floorLabel">Floor 1 of 6</div>
       <div class="chip objective" id="objectiveLabel">Steal the moonstone</div>
       <div class="chip" id="statusLabel">Unseen</div>
     </div>
     <div class="meter" aria-hidden="true"><i id="detectionFill"></i></div>
+    <div class="toast" id="toast"></div>
+    <div class="tools">
+      <span class="tool" id="pebbleTool">◍ Pebbles <b>6</b> · Space / click</span>
+      <span class="tool" id="smokeTool">☁ Smoke <b>2</b> · Q</span>
+      <span class="tool" id="relicTool">◆ Relics <b>0/2</b></span>
+      <span class="tool" id="clockTool">◷ <b>0:00</b></span>
+    </div>
     <div class="banner" id="banner"><div class="card">
       <h2 id="bannerTitle"></h2>
+      <div class="rank" id="bannerRank"></div>
       <p id="bannerText"></p>
       <p><kbd>Enter</kbd> to continue</p>
     </div></div>
   </section>
   <div class="controls">
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
-    <span><kbd>Shift</kbd> sneak — slower and harder to spot</span>
-    <span><kbd>Mouse</kbd> aim</span>
-    <span><kbd>Space</kbd> or click — throw a pebble</span>
+    <span><kbd>Shift</kbd> sneak — silent, slower, harder to spot</span>
+    <span><kbd>Mouse</kbd> aim · <kbd>Space</kbd> / click — throw a pebble</span>
+    <span><kbd>Q</kbd> smoke vial — break line of sight</span>
     <span><kbd>R</kbd> restart floor</span>
-    <span>Walls and crates break a guard's line of sight.</span>
+    <span>Running is loud. Walls, crates and shadow hide you; camera cones raise the alarm.</span>
   </div>
 </main>
 <script>
 'use strict';
+/*
+ * Moonlit Vault — a six-floor top-down stealth heist.
+ * Systems: raycast vision cones clipped by cover, guard patrol / investigate /
+ * chase with last-known-position search, three guard kinds (patrol, lantern,
+ * captain), sweeping security cameras, footstep noise rings, pebble lures,
+ * smoke vials, shadow zones, optional relics, near-miss feedback and a
+ * ghost rank (S/A/B/C) per floor and for the whole heist.
+ */
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 const W = canvas.width;
@@ -72,43 +94,100 @@ const H = canvas.height;
 const TAU = Math.PI * 2;
 const pressed = new Set();
 const pointer = { x: W * .68, y: H * .34 };
+
+// Guard kinds: range / half-angle of the vision cone, patrol & chase speed.
+const KINDS = {
+  patrol:  { range: 224, half: .64, walk: 66,  chase: 164, coat: '#cb4a30', cap: '#842713' },
+  lantern: { range: 292, half: .42, walk: 58,  chase: 156, coat: '#b97a26', cap: '#6e4510' },
+  captain: { range: 238, half: .78, walk: 78,  chase: 182, coat: '#7c3aed', cap: '#3b1470' }
+};
+
 const floors = [
-  {
-    start:[72,548], prize:[884,96], door:[918,548],
-    walls:[[214,118,28,318],[448,0,28,352],[682,188,28,318],[214,446,256,28],[500,456,214,28]],
-    crates:[[116,186,58,58],[318,492,58,58],[552,126,58,58],[786,348,58,58],[808,146,46,46],[96,350,46,46]],
-    patrols:[[[322,94],[596,94],[596,318],[322,318]],[[776,496],[776,252],[914,252]]]
-  },
-  {
-    start:[72,88], prize:[512,320], door:[918,88],
-    walls:[[192,190,320,28],[512,404,320,28],[320,0,28,160],[682,478,28,162],[160,404,28,170]],
-    crates:[[96,318,58,58],[596,116,58,58],[848,318,58,58],[404,496,58,58],[744,496,46,46]],
-    patrols:[[[128,496],[448,496],[448,264]],[[892,496],[892,190],[640,190]],[[512,128],[214,128]]]
-  },
-  {
-    start:[512,574], prize:[512,76], door:[72,574],
-    walls:[[148,148,256,28],[620,148,256,28],[148,446,256,28],[620,446,256,28],[482,232,60,176]],
-    crates:[[96,276,58,58],[870,276,58,58],[276,308,46,46],[702,308,46,46],[482,498,60,42]],
-    patrols:[[[192,94],[832,94]],[[192,542],[192,232],[384,232]],[[832,542],[832,232],[640,232]],[[512,190],[320,350],[704,350]]]
-  }
+  { name: 'The Antechamber', tint: '#0c1325', rug: '#1d2a4d',
+    start: [72, 548], prize: [884, 96], door: [918, 548],
+    walls: [[214,118,28,318],[448,0,28,352],[682,188,28,318],[214,446,256,28],[500,456,214,28]],
+    crates: [[116,186,58,58],[318,492,58,58],[552,126,58,58],[786,348,58,58],[808,146,46,46],[96,350,46,46]],
+    shadows: [[36,36,150,110],[830,470,158,134]],
+    relics: [[512,392],[128,92]],
+    cameras: [],
+    patrols: [ { kind:'patrol', route:[[322,94],[596,94],[596,318],[322,318]] },
+               { kind:'patrol', route:[[776,496],[776,252],[914,252]] } ] },
+  { name: 'Gallery of Brass Moons', tint: '#101426', rug: '#33254d',
+    start: [72, 88], prize: [512, 320], door: [918, 88],
+    walls: [[192,190,320,28],[512,404,320,28],[320,0,28,160],[682,478,28,162],[160,404,28,170]],
+    crates: [[96,318,58,58],[596,116,58,58],[848,318,58,58],[404,496,58,58],[744,496,46,46]],
+    shadows: [[420,250,184,140],[36,520,170,92]],
+    relics: [[920,560],[96,560]],
+    cameras: [ { x:512, y:26, base:Math.PI/2, sweep:.85, speed:.55 } ],
+    patrols: [ { kind:'patrol', route:[[128,496],[448,496],[448,264]] },
+               { kind:'lantern', route:[[892,496],[892,190],[640,190]] },
+               { kind:'patrol', route:[[512,128],[214,128]] } ] },
+  { name: 'The Sunken Arcade', tint: '#0a1620', rug: '#123a3a',
+    start: [512, 574], prize: [512, 76], door: [72, 574],
+    walls: [[148,148,256,28],[620,148,256,28],[148,446,256,28],[620,446,256,28],[482,232,60,176]],
+    crates: [[96,276,58,58],[870,276,58,58],[276,308,46,46],[702,308,46,46],[482,498,60,42]],
+    shadows: [[36,36,170,96],[818,36,170,96],[420,520,184,92]],
+    relics: [[128,320],[896,320]],
+    cameras: [ { x:512, y:614, base:-Math.PI/2, sweep:.7, speed:.7 },
+               { x:26, y:320, base:0, sweep:.6, speed:.5 } ],
+    patrols: [ { kind:'lantern', route:[[192,94],[832,94]] },
+               { kind:'patrol', route:[[192,542],[192,232],[384,232]] },
+               { kind:'patrol', route:[[832,542],[832,232],[640,232]] },
+               { kind:'patrol', route:[[512,190],[320,350],[704,350]] } ] },
+  { name: 'Vault of Ledgers', tint: '#140f22', rug: '#3a1f3d',
+    start: [72, 320], prize: [924, 320], door: [72, 88],
+    walls: [[256,0,28,240],[256,400,28,240],[512,120,28,400],[768,0,28,240],[768,400,28,240]],
+    crates: [[372,84,58,58],[372,498,58,58],[628,84,58,58],[628,498,58,58],[140,140,46,46],[838,454,46,46]],
+    shadows: [[300,268,180,104],[556,268,180,104]],
+    relics: [[512,64],[512,576]],
+    cameras: [ { x:512, y:320, base:0, sweep:1.15, speed:.45 } ],
+    patrols: [ { kind:'patrol', route:[[400,320],[400,120],[400,520]] },
+               { kind:'captain', route:[[656,520],[656,120]] },
+               { kind:'lantern', route:[[884,120],[884,520]] },
+               { kind:'patrol', route:[[140,520],[140,420],[400,420]] } ] },
+  { name: 'The Clockwork Wing', tint: '#0d1a16', rug: '#1e4034',
+    start: [918, 574], prize: [96, 84], door: [918, 84],
+    walls: [[148,148,320,28],[556,148,320,28],[148,464,320,28],[556,464,320,28],[482,232,60,176]],
+    crates: [[96,300,58,58],[870,300,58,58],[276,300,46,46],[702,300,46,46],[482,84,60,42],[482,514,60,42]],
+    shadows: [[36,470,170,134],[818,470,170,134],[420,268,184,104]],
+    relics: [[512,320],[96,574]],
+    cameras: [ { x:26, y:26, base:Math.PI/4, sweep:.6, speed:.6 },
+               { x:998, y:614, base:-Math.PI*3/4, sweep:.6, speed:.52 } ],
+    patrols: [ { kind:'captain', route:[[256,320],[768,320]] },
+               { kind:'lantern', route:[[192,94],[832,94]] },
+               { kind:'patrol', route:[[192,552],[832,552]] },
+               { kind:'patrol', route:[[512,190],[320,350],[704,350]] } ] },
+  { name: 'Heart of the Vault', tint: '#180f1c', rug: '#47203a',
+    start: [512, 584], prize: [512, 84], door: [512, 584],
+    walls: [[120,120,240,28],[664,120,240,28],[120,492,240,28],[664,492,240,28],
+            [120,120,28,160],[876,120,28,160],[120,360,28,160],[876,360,28,160],[442,262,140,28]],
+    crates: [[240,300,58,58],[726,300,58,58],[482,150,60,46],[240,420,46,46],[738,420,46,46]],
+    shadows: [[36,262,120,116],[868,262,120,116],[420,36,184,64]],
+    relics: [[84,84],[940,84]],
+    cameras: [ { x:512, y:26, base:Math.PI/2, sweep:1.0, speed:.6 },
+               { x:26, y:614, base:-Math.PI/4, sweep:.55, speed:.5 },
+               { x:998, y:614, base:-Math.PI*3/4, sweep:.55, speed:.66 } ],
+    patrols: [ { kind:'captain', route:[[192,200],[832,200]] },
+               { kind:'lantern', route:[[192,444],[832,444]] },
+               { kind:'patrol', route:[[320,320],[320,160],[704,160],[704,320]] },
+               { kind:'captain', route:[[512,360],[256,540],[768,540]] } ] }
 ];
+
 let floorIndex = 0;
 let mode = 'playing';
-let thief;
-let guards;
-let pebbles;
-let carrying;
-let alerts;
-let elapsed;
-let spaceWasDown = false;
+let thief, guards, cameras, pebbles, relics, rings, smokes;
+let carrying, alerts, elapsed, pebbleCount, smokeCount, relicsGot;
+let heist = { alerts: 0, relics: 0, time: 0, nearMisses: 0 };
+let spaceWasDown = false, smokeWasDown = false, stepTimer = 0, toastTimer = 0;
 let audio;
-function tone(frequency, seconds, gainValue) {
+
+function tone(frequency, seconds, gainValue, type = 'sine') {
   try {
     audio ||= new AudioContext();
     const oscillator = audio.createOscillator();
     const gain = audio.createGain();
+    oscillator.type = type;
     oscillator.frequency.value = frequency;
-    oscillator.type = 'sine';
     gain.gain.setValueAtTime(gainValue, audio.currentTime);
     gain.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + seconds);
     oscillator.connect(gain).connect(audio.destination);
@@ -121,6 +200,7 @@ const floor = () => floors[floorIndex];
 const blockers = () => [...floor().walls, ...floor().crates];
 const distance = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function angleGap(a, b) {
   let gap = (a - b) % TAU;
@@ -147,49 +227,118 @@ function sightClear(from, to) {
   return true;
 }
 
+// Distance a ray from (x,y) along `angle` travels before cover stops it.
+function rayReach(x, y, angle, maxRange) {
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  let best = maxRange;
+  for (const [rx, ry, rw, rh] of blockers()) {
+    let tNear = 0, tFar = best;
+    if (Math.abs(dx) < 1e-9) { if (x < rx || x > rx + rw) continue; }
+    else {
+      let t1 = (rx - x) / dx, t2 = (rx + rw - x) / dx;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tNear = Math.max(tNear, t1); tFar = Math.min(tFar, t2);
+    }
+    if (Math.abs(dy) < 1e-9) { if (y < ry || y > ry + rh) continue; }
+    else {
+      let t1 = (ry - y) / dy, t2 = (ry + rh - y) / dy;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tNear = Math.max(tNear, t1); tFar = Math.min(tFar, t2);
+    }
+    if (tFar >= tNear && tNear > 0 && tNear < best) best = tNear;
+  }
+  return best;
+}
+
+function inShadow(x, y) {
+  return floor().shadows.some(([rx, ry, rw, rh]) => x > rx && x < rx + rw && y > ry && y < ry + rh);
+}
+function inSmoke(x, y) {
+  return smokes.some(s => distance(x, y, s.x, s.y) < s.radius);
+}
+
+function toast(text) {
+  const el = document.querySelector('#toast');
+  el.textContent = text;
+  el.classList.add('show');
+  toastTimer = 2.4;
+}
+
 function refreshHud() {
-  document.querySelector('#floorLabel').textContent = `Floor ${floorIndex + 1} of 3`;
+  document.querySelector('#floorLabel').textContent = `Floor ${floorIndex + 1} of 6 · ${floor().name}`;
   document.querySelector('#objectiveLabel').textContent = carrying ? 'Reach the exit unseen' : 'Steal the moonstone';
   document.querySelector('#statusLabel').textContent = alerts ? `Alerts raised: ${alerts}` : 'Unseen';
+  document.querySelector('#pebbleTool').innerHTML = `◍ Pebbles <b>${pebbleCount}</b> · Space / click`;
+  document.querySelector('#smokeTool').innerHTML = `☁ Smoke <b>${smokeCount}</b> · Q`;
+  document.querySelector('#relicTool').innerHTML = `◆ Relics <b>${relicsGot}/${relics.length}</b>`;
 }
 
 function beginFloor(index) {
   floorIndex = index;
   const data = floor();
-  thief = { x:data.start[0], y:data.start[1], radius:14, facing:-Math.PI / 2 };
-  guards = data.patrols.map(route => ({
-    x:route[0][0], y:route[0][1], route, next:1, facing:0,
-    state:'patrol', targetX:0, targetY:0, pause:0, suspicion:0
+  thief = { x: data.start[0], y: data.start[1], radius: 14, facing: -Math.PI / 2, moving: false, sneaking: false };
+  guards = data.patrols.map(p => ({
+    x: p.route[0][0], y: p.route[0][1], route: p.route, next: 1, facing: 0, kind: p.kind,
+    state: 'patrol', targetX: 0, targetY: 0, pause: 0, suspicion: 0, wasHot: false, radius: 14
   }));
-  pebbles = [];
-  carrying = false;
-  alerts = 0;
-  elapsed = 0;
+  cameras = data.cameras.map(c => ({ ...c, facing: c.base, suspicion: 0, phase: Math.random() * TAU, cooldown: 0 }));
+  relics = data.relics.map(([x, y]) => ({ x, y, got: false }));
+  pebbles = []; rings = []; smokes = [];
+  carrying = false; alerts = 0; elapsed = 0;
+  pebbleCount = 6; smokeCount = 2; relicsGot = 0; stepTimer = 0;
   mode = 'playing';
   document.querySelector('#banner').classList.remove('show');
   refreshHud();
 }
 
-function announce(title, text, nextMode) {
+function announce(title, rank, text, nextMode) {
   mode = nextMode;
   document.querySelector('#bannerTitle').textContent = title;
+  document.querySelector('#bannerRank').textContent = rank;
   document.querySelector('#bannerText').textContent = text;
   document.querySelector('#banner').classList.add('show');
 }
 
+function rankFor(alertCount, relicCount, seconds) {
+  if (alertCount === 0 && relicCount === relics.length) return 'S — GHOST';
+  if (alertCount === 0) return 'A — UNSEEN';
+  if (alertCount <= 2) return 'B — SHADOW';
+  return 'C — SURVIVOR';
+}
+
 function finishFloor() {
-  const clean = alerts === 0 ? 'A perfect ghost run.' : `${alerts} alert${alerts === 1 ? '' : 's'} raised.`;
+  heist.alerts += alerts; heist.relics += relicsGot; heist.time += elapsed;
+  const rank = rankFor(alerts, relicsGot, elapsed);
+  const detail = `${alerts === 0 ? 'No alerts raised.' : `${alerts} alert${alerts === 1 ? '' : 's'} raised.`} ` +
+    `Relics ${relicsGot}/${relics.length} · time ${clockText(elapsed)}.`;
   if (floorIndex === floors.length - 1) {
-    announce('THE MOONSTONE IS YOURS', `${clean} Final floor time ${elapsed.toFixed(1)} seconds.`, 'complete');
+    const totalRank = heist.alerts === 0 && heist.relics === floors.length * 2 ? 'S — GHOST'
+      : heist.alerts === 0 ? 'A — UNSEEN' : heist.alerts <= 6 ? 'B — SHADOW' : 'C — SURVIVOR';
+    announce('THE MOONSTONE IS YOURS', totalRank,
+      `Six floors crossed. ${heist.alerts} alerts in all, ${heist.relics} of ${floors.length * 2} relics lifted, ` +
+      `${heist.nearMisses} near misses, total time ${clockText(heist.time)}.`, 'complete');
+    heist = { alerts: 0, relics: 0, time: 0, nearMisses: 0 };
   } else {
-    announce('FLOOR CLEARED', `${clean} Time ${elapsed.toFixed(1)} seconds. The next vault floor awaits.`, 'cleared');
+    announce('FLOOR CLEARED', rank, `${detail} The next vault floor awaits.`, 'cleared');
   }
+  tone(660, .18, .04); setTimeout(() => tone(880, .24, .04), 140);
 }
 
 function throwPebble() {
-  if (mode !== 'playing' || pebbles.some(pebble => pebble.flying)) return;
-  pebbles.push({ x:thief.x, y:thief.y, targetX:pointer.x, targetY:pointer.y, age:0, flying:true, ring:0 });
+  if (mode !== 'playing' || pebbleCount <= 0 || pebbles.some(p => p.flying)) return;
+  pebbleCount -= 1;
+  pebbles.push({ x: thief.x, y: thief.y, targetX: pointer.x, targetY: pointer.y, age: 0, flying: true, ring: 0 });
   tone(620, .07, .025);
+  refreshHud();
+}
+
+function dropSmoke() {
+  if (mode !== 'playing' || smokeCount <= 0) return;
+  smokeCount -= 1;
+  smokes.push({ x: thief.x, y: thief.y, radius: 88, age: 0, life: 3.6 });
+  tone(240, .3, .03, 'triangle');
+  toast('Smoke blooms — break their line of sight');
+  refreshHud();
 }
 
 function moveActor(actor, dx, dy) {
@@ -198,18 +347,34 @@ function moveActor(actor, dx, dy) {
 }
 
 function updateThief(dt) {
-  const sneaking = pressed.has('shift');
+  thief.sneaking = pressed.has('shift');
   const dx = Number(pressed.has('d') || pressed.has('arrowright')) - Number(pressed.has('a') || pressed.has('arrowleft'));
   const dy = Number(pressed.has('s') || pressed.has('arrowdown')) - Number(pressed.has('w') || pressed.has('arrowup'));
-  if (dx || dy) {
+  thief.moving = Boolean(dx || dy);
+  if (thief.moving) {
     const length = Math.hypot(dx, dy);
-    const speed = sneaking ? 112 : 198;
+    const speed = thief.sneaking ? 112 : 198;
     thief.facing = Math.atan2(dy, dx);
     moveActor(thief, dx / length * speed * dt, dy / length * speed * dt);
+    // Footsteps: running carries, sneaking is silent.
+    stepTimer -= dt;
+    if (!thief.sneaking && stepTimer <= 0) {
+      stepTimer = .42;
+      rings.push({ x: thief.x, y: thief.y, age: 0, loud: true });
+      for (const guard of guards) {
+        if (guard.state === 'patrol' && distance(guard.x, guard.y, thief.x, thief.y) < 108) {
+          guard.state = 'investigate';
+          guard.targetX = thief.x; guard.targetY = thief.y; guard.pause = 0;
+        }
+      }
+    }
   }
   const space = pressed.has(' ');
   if (space && !spaceWasDown) throwPebble();
   spaceWasDown = space;
+  const smokeKey = pressed.has('q');
+  if (smokeKey && !smokeWasDown) dropSmoke();
+  smokeWasDown = smokeKey;
 }
 
 function updatePebbles(dt) {
@@ -220,48 +385,67 @@ function updatePebbles(dt) {
       pebble.y += (pebble.targetY - pebble.y) * Math.min(1, dt * 7.5);
       if (pebble.age >= 1) {
         pebble.flying = false;
+        tone(1180, .06, .02);
+        let lured = 0;
         for (const guard of guards) {
-          if (guard.state !== 'chase' && distance(guard.x, guard.y, pebble.x, pebble.y) < 245) {
+          if (guard.state !== 'chase' && distance(guard.x, guard.y, pebble.x, pebble.y) < 252) {
             guard.state = 'investigate';
-            guard.targetX = pebble.x;
-            guard.targetY = pebble.y;
-            guard.pause = 0;
+            guard.targetX = pebble.x; guard.targetY = pebble.y; guard.pause = 0;
+            lured += 1;
           }
         }
+        if (lured) toast(lured === 1 ? 'A guard turns toward the sound' : `${lured} guards turn toward the sound`);
       }
-    } else {
-      pebble.ring += dt;
-    }
+    } else pebble.ring += dt;
   }
-  pebbles = pebbles.filter(pebble => pebble.flying || pebble.ring < 1.25);
+  pebbles = pebbles.filter(p => p.flying || p.ring < 1.25);
+  rings = rings.filter(r => (r.age += dt) < .8);
+  smokes = smokes.filter(s => (s.age += dt) < s.life);
 }
 
 function guardDestination(guard) {
-  if (guard.state === 'chase') return [thief.x, thief.y, 166];
-  if (guard.state === 'investigate') return [guard.targetX, guard.targetY, 112];
+  const kind = KINDS[guard.kind];
+  if (guard.state === 'chase') return [thief.x, thief.y, kind.chase];
+  if (guard.state === 'investigate') return [guard.targetX, guard.targetY, 114];
   const point = guard.route[guard.next % guard.route.length];
-  return [point[0], point[1], 66];
+  return [point[0], point[1], kind.walk];
+}
+
+function canSee(watcher, range, half) {
+  const gap = distance(watcher.x, watcher.y, thief.x, thief.y);
+  if (gap >= range) return false;
+  if (inSmoke(thief.x, thief.y)) return false;
+  const bearing = Math.atan2(thief.y - watcher.y, thief.x - watcher.x);
+  return angleGap(bearing, watcher.facing) < half && sightClear(watcher, thief);
 }
 
 function updateGuard(guard, dt) {
-  const sneaking = pressed.has('shift');
-  const range = sneaking ? 176 : 228;
+  const kind = KINDS[guard.kind];
+  const range = kind.range * (thief.sneaking ? .78 : 1) * (inShadow(thief.x, thief.y) ? .72 : 1);
   const gap = distance(guard.x, guard.y, thief.x, thief.y);
-  const seesThief = gap < range &&
-    angleGap(Math.atan2(thief.y - guard.y, thief.x - guard.x), guard.facing) < .64 &&
-    sightClear(guard, thief);
-  guard.suspicion = clamp(guard.suspicion + (seesThief ? dt * (gap < 86 ? 2.3 : 1.18) : -dt * .58), 0, 1);
+  const seesThief = canSee(guard, range, kind.half);
+  const fillRate = (gap < 86 ? 2.3 : 1.18) * (inShadow(thief.x, thief.y) ? .55 : 1);
+  const decay = inSmoke(thief.x, thief.y) ? 1.7 : .58;
+  guard.suspicion = clamp(guard.suspicion + (seesThief ? dt * fillRate : -dt * decay), 0, 1);
+  if (guard.suspicion > .62) guard.wasHot = true;
+  if (guard.wasHot && guard.suspicion < .18 && guard.state !== 'chase') {
+    guard.wasHot = false;
+    heist.nearMisses += 1;
+    toast('Near miss — suspicion cools');
+    tone(520, .12, .025);
+  }
   if (guard.suspicion >= 1 && guard.state !== 'chase') {
     guard.state = 'chase';
     alerts += 1;
-    tone(196, .22, .045);
+    tone(196, .22, .045, 'sawtooth');
+    toast('Spotted! Break line of sight');
     refreshHud();
   }
-  if (guard.state === 'chase' && !seesThief && gap > 275) {
+  if (guard.state === 'chase' && !seesThief && gap > 282) {
+    // Last-known-position search before giving up.
     guard.state = 'investigate';
-    guard.targetX = thief.x;
-    guard.targetY = thief.y;
-    guard.pause = 0;
+    guard.targetX = thief.x; guard.targetY = thief.y; guard.pause = 0;
+    guard.suspicion = .55;
   }
   let [tx, ty, speed] = guardDestination(guard);
   if (guard.state === 'patrol' && distance(guard.x, guard.y, tx, ty) < 15) {
@@ -286,16 +470,56 @@ function updateGuard(guard, dt) {
   return gap;
 }
 
+function updateCameras(dt) {
+  for (const camera of cameras) {
+    camera.phase += dt * camera.speed;
+    camera.facing = camera.base + Math.sin(camera.phase) * camera.sweep;
+    camera.cooldown = Math.max(0, camera.cooldown - dt);
+    const sees = camera.cooldown <= 0 && canSee(camera, 205, .46);
+    camera.suspicion = clamp(camera.suspicion + (sees ? dt * 1.05 : -dt * .8), 0, 1);
+    if (camera.suspicion >= 1) {
+      camera.suspicion = .25;
+      camera.cooldown = 4;
+      alerts += 1;
+      tone(1046, .16, .04, 'square'); setTimeout(() => tone(1046, .16, .04, 'square'), 200);
+      toast('Camera alarm — guards converge on you');
+      const nearest = [...guards].sort((a, b) =>
+        distance(a.x, a.y, thief.x, thief.y) - distance(b.x, b.y, thief.x, thief.y)).slice(0, 2);
+      for (const guard of nearest) {
+        if (guard.state !== 'chase') {
+          guard.state = 'investigate';
+          guard.targetX = thief.x; guard.targetY = thief.y; guard.pause = 0;
+          guard.suspicion = Math.max(guard.suspicion, .6);
+        }
+      }
+      refreshHud();
+    }
+  }
+}
+
 function update(dt) {
+  if (toastTimer > 0 && (toastTimer -= dt) <= 0) document.querySelector('#toast').classList.remove('show');
   if (mode !== 'playing') return;
   elapsed += dt;
+  document.querySelector('#clockTool').innerHTML = `◷ <b>${clockText(elapsed)}</b>`;
   updateThief(dt);
   updatePebbles(dt);
+  updateCameras(dt);
   const data = floor();
   if (!carrying && distance(thief.x, thief.y, data.prize[0], data.prize[1]) < 28) {
     carrying = true;
     tone(880, .16, .035);
+    toast('Moonstone lifted — reach the lit exit');
     refreshHud();
+  }
+  for (const relic of relics) {
+    if (!relic.got && distance(thief.x, thief.y, relic.x, relic.y) < 24) {
+      relic.got = true;
+      relicsGot += 1;
+      tone(1320, .14, .03);
+      toast(`Relic lifted (${relicsGot}/${relics.length})`);
+      refreshHud();
+    }
   }
   if (carrying && distance(thief.x, thief.y, data.door[0], data.door[1]) < 36) {
     finishFloor();
@@ -306,11 +530,15 @@ function update(dt) {
     const gap = updateGuard(guard, dt);
     highest = Math.max(highest, guard.suspicion);
     if (gap < 28) {
-      announce('CAUGHT', 'A guard closes a hand around your sleeve. The vault keeps its secret — this time.', 'caught');
+      announce('CAUGHT', '', 'A guard closes a hand around your sleeve. The vault keeps its secret — this time.', 'caught');
+      tone(160, .35, .05, 'sawtooth');
       return;
     }
   }
+  for (const camera of cameras) highest = Math.max(highest, camera.suspicion);
   document.querySelector('#detectionFill').style.width = `${highest * 100}%`;
+  document.querySelector('#statusLabel').textContent =
+    highest > .62 ? `Detection ${Math.round(highest * 100)}%` : alerts ? `Alerts raised: ${alerts}` : 'Unseen';
 }
 
 function roundedRect(x, y, w, h, r) {
@@ -319,14 +547,44 @@ function roundedRect(x, y, w, h, r) {
 }
 
 function drawRoom() {
-  ctx.fillStyle = '#0c1325';
+  const data = floor();
+  ctx.fillStyle = data.tint;
   ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = 'rgb(91 116 171 / .16)';
+  // Checkerboard stone tiles.
+  for (let ty = 0; ty < H / 52; ty += 1) {
+    for (let tx = 0; tx < W / 52; tx += 1) {
+      if ((tx + ty) % 2 === 0) {
+        ctx.fillStyle = 'rgb(120 145 199 / .05)';
+        ctx.fillRect(tx * 52, ty * 52, 52, 52);
+      }
+    }
+  }
+  ctx.strokeStyle = 'rgb(91 116 171 / .15)';
   ctx.lineWidth = 1;
   for (let x = 0; x <= W; x += 52) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
   for (let y = 0; y <= H; y += 52) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  const vignette = ctx.createRadialGradient(W/2, H/2, 180, W/2, H/2, 720);
-  vignette.addColorStop(0, 'rgb(70 100 170 / .08)');
+  // Central rug in the floor's colour.
+  ctx.fillStyle = data.rug;
+  ctx.globalAlpha = .55;
+  roundedRect(W / 2 - 210, H / 2 - 120, 420, 240, 14); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = 'rgb(239 198 109 / .35)';
+  roundedRect(W / 2 - 196, H / 2 - 106, 392, 212, 10); ctx.stroke();
+  // Shadow zones: darker, moon-marked ground where you are harder to spot.
+  for (const [x, y, w, h] of data.shadows) {
+    ctx.fillStyle = 'rgb(2 4 10 / .52)';
+    roundedRect(x, y, w, h, 12); ctx.fill();
+    ctx.strokeStyle = 'rgb(120 145 199 / .3)';
+    ctx.setLineDash([5, 6]);
+    roundedRect(x, y, w, h, 12); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgb(190 205 240 / .65)';
+    ctx.font = '12px system-ui';
+    ctx.textAlign = 'left';
+    ctx.fillText('☾ shadow', x + 9, y + 18);
+  }
+  const vignette = ctx.createRadialGradient(W / 2, H / 2, 180, W / 2, H / 2, 720);
+  vignette.addColorStop(0, 'rgb(70 100 170 / .07)');
   vignette.addColorStop(1, 'rgb(0 0 0 / .38)');
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, W, H);
@@ -334,6 +592,13 @@ function drawRoom() {
 
 function drawExit() {
   const [x, y] = floor().door;
+  if (carrying) {
+    const glow = ctx.createRadialGradient(x, y, 6, x, y, 86);
+    glow.addColorStop(0, 'rgb(70 216 164 / .4)');
+    glow.addColorStop(1, 'rgb(70 216 164 / 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(x, y, 86, 0, TAU); ctx.fill();
+  }
   ctx.fillStyle = carrying ? '#175b45' : '#18243e';
   ctx.strokeStyle = carrying ? '#46d8a4' : '#3b4f7c';
   ctx.lineWidth = 2;
@@ -345,18 +610,37 @@ function drawExit() {
   ctx.fillText('EXIT', x, y + 4);
 }
 
-function drawVision() {
-  for (const guard of guards) {
-    const range = 228;
-    const glow = ctx.createRadialGradient(guard.x, guard.y, 12, guard.x, guard.y, range);
-    glow.addColorStop(0, guard.state === 'chase' ? 'rgb(239 91 54 / .45)' : 'rgb(239 198 109 / .36)');
+// Vision cone as a raycast fan, clipped where walls and crates cut it.
+function drawCone(x, y, facing, range, half, hot, cameraCone = false) {
+  const steps = 30;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  for (let i = 0; i <= steps; i += 1) {
+    const angle = facing - half + (2 * half * i) / steps;
+    const reach = rayReach(x, y, angle, range);
+    ctx.lineTo(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach);
+  }
+  ctx.closePath();
+  const glow = ctx.createRadialGradient(x, y, 10, x, y, range);
+  if (cameraCone) {
+    glow.addColorStop(0, hot ? 'rgb(239 91 54 / .5)' : 'rgb(96 180 255 / .34)');
+    glow.addColorStop(1, 'rgb(96 180 255 / 0)');
+  } else {
+    glow.addColorStop(0, hot ? 'rgb(239 91 54 / .48)' : 'rgb(239 198 109 / .38)');
     glow.addColorStop(1, 'rgb(239 198 109 / 0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.moveTo(guard.x, guard.y);
-    ctx.arc(guard.x, guard.y, range, guard.facing - .64, guard.facing + .64);
-    ctx.closePath();
-    ctx.fill();
+  }
+  ctx.fillStyle = glow;
+  ctx.fill();
+  ctx.strokeStyle = cameraCone ? 'rgb(96 180 255 / .35)' : 'rgb(239 198 109 / .3)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawVision() {
+  for (const camera of cameras) drawCone(camera.x, camera.y, camera.facing, 205, .46, camera.suspicion > .5, true);
+  for (const guard of guards) {
+    const kind = KINDS[guard.kind];
+    drawCone(guard.x, guard.y, guard.facing, kind.range, kind.half, guard.state === 'chase' || guard.suspicion > .62);
   }
 }
 
@@ -368,6 +652,14 @@ function drawCover() {
     roundedRect(x, y, w, h, 5); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgb(239 198 109 / .55)';
     ctx.fillRect(x, y, w, 3);
+    // Pillar caps at wall ends.
+    ctx.fillStyle = '#35497a';
+    for (const [px, py] of [[x + w / 2, y + 8], [x + w / 2, y + h - 8]]) {
+      if (h > 60) { ctx.beginPath(); ctx.arc(px, py, 7, 0, TAU); ctx.fill(); }
+    }
+    for (const [px, py] of [[x + 8, y + h / 2], [x + w - 8, y + h / 2]]) {
+      if (w > 60) { ctx.beginPath(); ctx.arc(px, py, 7, 0, TAU); ctx.fill(); }
+    }
   }
   for (const [x, y, w, h] of floor().crates) {
     ctx.fillStyle = '#503a25';
@@ -383,8 +675,13 @@ function drawCover() {
 }
 
 function drawPrize(now) {
-  if (carrying) return;
   const [x, y] = floor().prize;
+  const glow = ctx.createRadialGradient(x, y, 4, x, y, 70);
+  glow.addColorStop(0, 'rgb(169 236 255 / .35)');
+  glow.addColorStop(1, 'rgb(169 236 255 / 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(x, y, 70, 0, TAU); ctx.fill();
+  if (carrying) return;
   const bob = Math.sin(now / 330) * 4;
   ctx.save();
   ctx.translate(x, y + bob);
@@ -400,35 +697,124 @@ function drawPrize(now) {
   ctx.fillText('MOONSTONE', x, y + 38);
 }
 
-function drawPebbles() {
+function drawRelics(now) {
+  for (const relic of relics) {
+    if (relic.got) continue;
+    const bob = Math.sin(now / 280 + relic.x) * 3;
+    ctx.save();
+    ctx.translate(relic.x, relic.y + bob);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#efc66d';
+    ctx.shadowColor = '#efc66d';
+    ctx.shadowBlur = 14;
+    ctx.fillRect(-7, -7, 14, 14);
+    ctx.restore();
+    ctx.fillStyle = 'rgb(255 233 184 / .85)';
+    ctx.font = '700 9px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('RELIC', relic.x, relic.y + 24);
+  }
+}
+
+function drawPebblesAndRings() {
+  for (const ring of rings) {
+    ctx.strokeStyle = `rgb(226 232 247 / ${Math.max(0, .4 - ring.age * .5)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(ring.x, ring.y, 8 + ring.age * 95, 0, TAU); ctx.stroke();
+  }
   for (const pebble of pebbles) {
     ctx.fillStyle = '#e2e8f7';
     ctx.beginPath(); ctx.arc(pebble.x, pebble.y, 4, 0, TAU); ctx.fill();
     if (!pebble.flying) {
       ctx.strokeStyle = `rgb(226 232 247 / ${Math.max(0, .72 - pebble.ring * .55)})`;
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(pebble.x, pebble.y, 11 + pebble.ring * 50, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(pebble.x, pebble.y, 11 + pebble.ring * 52, 0, TAU); ctx.stroke();
+      ctx.font = '13px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgb(226 232 247 / .9)';
+      ctx.fillText('♪', pebble.x, pebble.y - 14 - pebble.ring * 10);
+    }
+  }
+}
+
+function drawSmoke() {
+  for (const smoke of smokes) {
+    const fade = Math.min(1, smoke.age * 3) * Math.min(1, (smoke.life - smoke.age) / 1.2);
+    for (let i = 0; i < 9; i += 1) {
+      const a = (i / 9) * TAU + smoke.age * .35;
+      const r = smoke.radius * (.38 + .3 * Math.sin(i * 2.7));
+      const puff = ctx.createRadialGradient(
+        smoke.x + Math.cos(a) * r, smoke.y + Math.sin(a) * r, 4,
+        smoke.x + Math.cos(a) * r, smoke.y + Math.sin(a) * r, 42);
+      puff.addColorStop(0, `rgb(205 215 235 / ${.34 * fade})`);
+      puff.addColorStop(1, 'rgb(205 215 235 / 0)');
+      ctx.fillStyle = puff;
+      ctx.beginPath();
+      ctx.arc(smoke.x + Math.cos(a) * r, smoke.y + Math.sin(a) * r, 42, 0, TAU);
+      ctx.fill();
+    }
+  }
+}
+
+function drawCameras() {
+  for (const camera of cameras) {
+    ctx.save();
+    ctx.translate(camera.x, camera.y);
+    ctx.rotate(camera.facing);
+    ctx.fillStyle = '#22314f';
+    ctx.strokeStyle = camera.suspicion > .5 ? '#ef5b36' : '#60b4ff';
+    ctx.lineWidth = 2;
+    roundedRect(-11, -8, 22, 16, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = camera.suspicion > .5 ? '#ef5b36' : '#a9d8ff';
+    ctx.beginPath(); ctx.arc(7, 0, 4.5, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = 'rgb(169 216 255 / .9)';
+    ctx.font = '700 9px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('CAM', camera.x, camera.y - 15);
+    if (camera.suspicion > .05) {
+      ctx.strokeStyle = '#ef5b36';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(camera.x, camera.y, 17, -Math.PI / 2, -Math.PI / 2 + camera.suspicion * TAU);
+      ctx.stroke();
     }
   }
 }
 
 function drawGuards() {
   for (const guard of guards) {
+    const kind = KINDS[guard.kind];
     ctx.save();
     ctx.translate(guard.x, guard.y);
     ctx.rotate(guard.facing);
-    ctx.fillStyle = guard.state === 'chase' ? '#ef5b36' : '#cb4a30';
+    ctx.fillStyle = guard.state === 'chase' ? '#ef5b36' : kind.coat;
     ctx.beginPath(); ctx.arc(0, 0, 15, 0, TAU); ctx.fill();
     ctx.fillStyle = '#f4cda4';
     ctx.beginPath(); ctx.arc(3, 0, 8.5, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#842713';
+    ctx.fillStyle = kind.cap;
     ctx.fillRect(-4, -11, 11, 5);
+    if (guard.kind === 'lantern') {
+      ctx.fillStyle = '#ffe9b8';
+      ctx.shadowColor = '#efc66d'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(16, 9, 4, 0, TAU); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    if (guard.kind === 'captain') {
+      ctx.fillStyle = '#efc66d';
+      ctx.fillRect(-3, -13, 9, 3);
+    }
     ctx.restore();
     if (guard.suspicion > .05) {
+      ctx.strokeStyle = guard.state === 'chase' ? '#ef5b36' : '#efc66d';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(guard.x, guard.y, 20, -Math.PI / 2, -Math.PI / 2 + guard.suspicion * TAU);
+      ctx.stroke();
       ctx.fillStyle = '#efc66d';
-      ctx.font = '800 18px system-ui';
+      ctx.font = '800 17px system-ui';
       ctx.textAlign = 'center';
-      ctx.fillText(guard.state === 'chase' ? '!' : '?', guard.x, guard.y - 25);
+      ctx.fillText(guard.state === 'chase' ? '!' : '?', guard.x, guard.y - 27);
     }
   }
 }
@@ -437,18 +823,29 @@ function drawThief() {
   ctx.save();
   ctx.translate(thief.x, thief.y);
   ctx.rotate(thief.facing);
+  const squash = thief.sneaking ? .86 : 1;
+  ctx.scale(1, squash);
   ctx.fillStyle = '#173d50';
   ctx.strokeStyle = '#46d8c8';
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(0, 0, 14, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#0f2c3c';
+  ctx.beginPath(); ctx.arc(2, 0, 9, 0, TAU); ctx.fill();
   ctx.fillStyle = '#46d8c8';
   ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(4, -6); ctx.lineTo(4, 6); ctx.closePath(); ctx.fill();
   ctx.restore();
+  if (inShadow(thief.x, thief.y)) {
+    ctx.fillStyle = 'rgb(190 205 240 / .9)';
+    ctx.font = '11px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('☾ hidden', thief.x, thief.y - 24);
+  }
   if (carrying) {
     ctx.save();
     ctx.translate(thief.x, thief.y - 24);
     ctx.rotate(Math.PI / 4);
     ctx.fillStyle = '#a9ecff';
+    ctx.shadowColor = '#a9ecff'; ctx.shadowBlur = 10;
     ctx.fillRect(-5, -5, 10, 10);
     ctx.restore();
   }
@@ -462,6 +859,14 @@ function drawAim() {
   ctx.moveTo(pointer.x - 13, pointer.y); ctx.lineTo(pointer.x - 4, pointer.y);
   ctx.moveTo(pointer.x + 4, pointer.y); ctx.lineTo(pointer.x + 13, pointer.y);
   ctx.stroke();
+  // Dotted throw arc preview from thief to aim point.
+  ctx.strokeStyle = 'rgb(237 242 255 / .22)';
+  ctx.setLineDash([3, 7]);
+  ctx.beginPath();
+  ctx.moveTo(thief.x, thief.y);
+  ctx.lineTo(pointer.x, pointer.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 function draw(now) {
@@ -470,9 +875,12 @@ function draw(now) {
   drawVision();
   drawCover();
   drawPrize(now);
-  drawPebbles();
+  drawRelics(now);
+  drawPebblesAndRings();
+  drawCameras();
   drawGuards();
   drawThief();
+  drawSmoke();
   drawAim();
 }
 
@@ -497,19 +905,41 @@ canvas.addEventListener('mousemove', event => {
 });
 canvas.addEventListener('mousedown', throwPebble);
 
+// Screenshot staging: ?shot=1..4 poses floors 1, 2, 4 and 6 mid-heist.
 const shot = new URLSearchParams(location.search).get('shot');
-beginFloor(shot === '2' ? 1 : shot === '3' ? 2 : 0);
+beginFloor(shot === '2' ? 1 : shot === '3' ? 3 : shot === '4' ? 5 : 0);
+if (shot === '1') {
+  thief.x = 350; thief.y = 500; thief.facing = -.4;
+  guards[0].x = 470; guards[0].y = 300; guards[0].facing = 2.4; guards[0].suspicion = .42;
+  pebbles.push({ x: 600, y: 470, targetX: 600, targetY: 470, age: 1, flying: false, ring: .3 });
+  elapsed = 24; toast('A guard turns toward the sound');
+}
 if (shot === '2') {
   thief.x = 430; thief.y = 392; thief.facing = -.5;
-  carrying = true; alerts = 1;
+  carrying = true; alerts = 1; elapsed = 47;
   guards[0].x = 690; guards[0].y = 392; guards[0].facing = Math.PI; guards[0].suspicion = .58;
-  pebbles.push({ x:612, y:352, targetX:612, targetY:352, age:1, flying:false, ring:.28 });
+  cameras[0].phase = .4; cameras[0].suspicion = .35;
+  pebbles.push({ x: 612, y: 352, targetX: 612, targetY: 352, age: 1, flying: false, ring: .28 });
   refreshHud();
 }
 if (shot === '3') {
-  thief.x = 512; thief.y = 430; thief.facing = -Math.PI / 2;
-  guards[0].x = 650; guards[0].y = 94; guards[0].facing = Math.PI;
-  guards[3].x = 512; guards[3].y = 350; guards[3].facing = Math.PI / 2; guards[3].suspicion = .34;
+  thief.x = 392; thief.y = 320; thief.facing = 0;
+  guards[0].x = 400; guards[0].y = 470; guards[0].facing = -Math.PI / 2;
+  relics[0].got = true; relicsGot = 1; elapsed = 63;
+  guards[1].x = 656; guards[1].y = 250; guards[1].facing = Math.PI / 2; guards[1].suspicion = .5;
+  smokes.push({ x: 392, y: 320, radius: 88, age: 1.1, life: 3.6 });
+  smokeCount = 1;
+  toast('Smoke blooms — break their line of sight');
+  refreshHud();
+}
+if (shot === '4') {
+  thief.x = 512; thief.y = 470; thief.facing = -Math.PI / 2;
+  carrying = true; elapsed = 88; relicsGot = 1; relics[0].got = true;
+  guards[0].x = 700; guards[0].y = 200; guards[0].facing = Math.PI; guards[0].suspicion = .66;
+  guards[3].x = 380; guards[3].y = 500; guards[3].facing = -.6;
+  cameras[0].phase = -.5; cameras[0].suspicion = .3;
+  toast('Near miss — suspicion cools');
+  refreshHud();
 }
 let previous = performance.now();
 function frame(now) {
