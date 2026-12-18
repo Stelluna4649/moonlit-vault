@@ -4,6 +4,8 @@
 [![rank](https://make.fun/badge/best-stealth-game-20261216-1200/Stelluna4649/moonlit-vault/rank.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
 [![reward](https://make.fun/badge/best-stealth-game-20261216-1200/Stelluna4649/moonlit-vault/reward.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
 
+**6 floors · 22 guards · 10 sweeping cameras · 12 hidden relics · 3 keycard-locked exits**
+
 Moonlit Vault is a six-floor top-down stealth heist. Cross patrolled vault
 floors — the Antechamber, the Gallery of Brass Moons, the Sunken Arcade, the
 Vault of Ledgers, the Clockwork Wing and the Heart of the Vault — and lift the

@@ -114,9 +114,10 @@ const floors = [
     shadows: [[36,36,150,110],[830,470,158,134]],
     lights: [[470,352,190,90]],
     relics: [[512,392],[128,92]],
-    cameras: [],
+    cameras: [ { x:512, y:614, base:-Math.PI/2, sweep:.6, speed:.5 } ],
     patrols: [ { kind:'patrol', route:[[322,80],[410,80],[410,410],[322,410]] },
-               { kind:'patrol', route:[[752,120],[940,120],[940,470],[752,470]] } ] },
+               { kind:'patrol', route:[[752,120],[940,120],[940,470],[752,470]] },
+               { kind:'lantern', route:[[180,270],[180,420]] } ] },
   { name: 'Gallery of Brass Moons', tint: '#101426', rug: '#33254d',
     start: [72, 88], prize: [512, 320], door: [918, 88],
     walls: [[192,190,320,28],[512,404,320,28],[320,0,28,160],[682,478,28,162],[160,404,28,170]],
@@ -1132,10 +1133,13 @@ const shot = new URLSearchParams(location.search).get('shot');
 beginFloor(shot === '2' ? 1 : shot === '3' ? 3 : shot === '4' ? 5 : 0);
 hints = [];
 if (shot === '1') {
-  // Exposed in a moonbeam; a cone clipped by the wall, a pebble lure ringing.
+  // Exposed in a moonbeam; cones clipped by walls, a camera sweeping the
+  // south corridor, a lantern patrol below, a pebble lure ringing.
   thief.x = 612; thief.y = 410; thief.facing = -.4;
   guards[0].x = 366; guards[0].y = 300; guards[0].facing = .25; guards[0].suspicion = .45;
   guards[1].x = 752; guards[1].y = 300; guards[1].facing = Math.PI - .3; guards[1].suspicion = .2;
+  guards[2].x = 180; guards[2].y = 330; guards[2].facing = 0; guards[2].suspicion = .3;
+  cameras[0].phase = .9; cameras[0].suspicion = .25;
   pebbles.push({ x: 640, y: 520, targetX: 640, targetY: 520, age: 1, flying: false, ring: .3 });
   elapsed = 24; toast('A guard turns toward the sound');
 }
