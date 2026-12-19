@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-stealth-game-20261216-1200/Stelluna4649/moonlit-vault/rank.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
 [![reward](https://make.fun/badge/best-stealth-game-20261216-1200/Stelluna4649/moonlit-vault/reward.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
 
-**6 floors · 22 guards · 10 sweeping cameras · 12 hidden relics · 3 keycard-locked exits**
+**6 floors · 22 guards · 10 sweeping cameras · 12 hidden relics · 3 keycard-locked exits · 12 wardrobe hide spots**
 
 Moonlit Vault is a six-floor top-down stealth heist. Cross patrolled vault
 floors — the Antechamber, the Gallery of Brass Moons, the Sunken Arcade, the
@@ -23,6 +23,9 @@ moonstone on each floor, then reach the lit exit unseen.
   are exposed (shadow and sneaking stop helping), footstep noise rings when
   you run (sneaking is silent), range-limited pebble lures and smoke vials
   that break line of sight.
+- Wardrobe hide spots on every floor: slip inside and no vision cone can
+  reach you — unless a guard or a camera comes close enough to make out
+  your shape in the dark.
 - Two optional relics per floor, near-miss feedback, a detection vignette
   that closes in as suspicion rises, and a ghost rank (S/A/B/C) for every
   floor and for the whole heist.
